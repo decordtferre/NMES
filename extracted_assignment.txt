@@ -1,0 +1,457 @@
+=== PAGE 1 ===
+Lab sessions – H9x34A
+Electromagnetic and thermal analysis of
+a high voltage cable
+Ruth V. Sabariego
+KU Leuven, Dept. of Electrical Engineering ESAT/EnergyVille
+ruth.sabariego@kuleuven.be
+Academic year 2026-27
+The objective of the lab sessions is to numerically characterise a power cable system using electric,
+magnetic and coupled magneto-thermal finite element (FE) models. Power cables play a key role in
+transmission and distribution networks. Their rating is limited by the electric stress in the insulation
+and, above all, by the maximum admissible conductor temperature, which depends on the losses in
+the conductors and in the metallic sheaths, armour and pipe. Numerical simulations help to design
+the cable system, predict ageing and degradation, and prevent failures. The lab follows the approach
+of [1], but you will work on a cable of your own choice, and verify and validate your results against
+analytical estimates and the cable datasheet.
+By the end of the project, you should be able to: translate a real device and its datasheet into a
+well-posed, bounded 2D FE model and justify every simplifying assumption; implement and couple FE
+formulations in GetDP/Gmsh; verify (mesh convergence, analytical checks) and validate (datasheet)
+your results; use your model to propose and quantify design improvements; and present and defend
+your modelling choices orally.
+Organisation and evaluation
+The work is organised around three milestones. Milestones arenotgraded: they are meant to give you
+feedback in time. At each milestone you show your intermediate results during the in-class session.
+Milestone Content Date
+M1 Cable choice and electrodynamic analysis (Sections 1–2) [November 10]
+M2 Magnetoquasistatic analysis (Section 3) [November 18]
+M3 Coupled magneto-thermal analysis (Section 4) [November 25]
+Final Code, slides and oral examination (Section 6) [December 1 or 2]
+The final evaluation is based on the submitted code, a slide deck, and a 15-minute presentation followed
+by a 15-minute Q&A (see Sections 6 and 7).
+Starting files
+As starting point, you get two FE formulations:
+•electrodynamic formulation inelectrodynamic formulation.pro;
+•magnetodynamic formulation inmagnetodynamic formulation.pro;
+•coupled magneto-thermal formulation to be developed.
+See GetDP tutorials for generiting the geometry and the profile to link the problem to the formulation.
+The fileJacobian Integration.procontains the Jacobian transformation and the numerical integra-
+tion details (number of Gauss points), common definitions for all the formulations. The governing
+equations and the conventions to use are summarised in Appendix A; analytical reference formulas
+are given in Appendix B.
+1
+
+=== PAGE 2 ===
+1 Cable selection and model set-up
+You will start by choosing a power cable (high, medium voltage) from e.g. the following datasheets
+(single-core cables, three-core cables, magnetically shielded cables...):
+NKT cables: 33 kV single core cable XLPE-AL
+NKT cables: Medium Voltage Cables with XLPE Insulation
+ABB cables: XLPE Submarine Cable Systems
+Note: You may choose a single or three core cable but in any case, you are asked to model athree-
+phase system(three single-core cables in a given arrangement, or one three-core cable).
+From the datasheets, you will need to get the dimensions, and the electromagnetic and thermal
+properties, similar to the example cable of Appendix C (Fig. 1, Tables 2 and 3). Datasheets rarely
+contain all material properties: values not in the datasheet must be taken from a cited source. The
+values of Appendix C are examples only and must be justified if you use them. You will also need
+to place the cable in an environment (air, ground, water,. . . ) with the corresponding properties, and
+bound the problem.
+Q1.1Describe your cable: construction, dimensions, materials, rated voltage, rated current (am-
+pacity) and thelaying conditionsfor which that rating is given (burial depth, soil thermal
+resistivity, ambient temperature, arrangement). Give a table of electromagnetic and thermal
+properties with a source for each value.
+Q1.2Choose the environment consistently with the datasheet rating conditions, and justify its prop-
+erties.
+Q1.3State thesheath bondingyou assume: single-point bonded (no net sheath current) or solidly
+bonded (circulating sheath currents allowed), and how the armour and pipe are connected.
+This choice strongly affects the losses in Section 3.
+Q1.4State the excitation you impose: phase-to-ground voltage and phase current, as peak phasors,
+with the phase sequence (see the conventions in Appendix A).
+2 Electrodynamic analysis
+The goal of this analysis is to determine the electric stress within the cable. Too high electric field
+in the cable can cause partial discharges, dielectric damage or early ageing. The problem can be
+solved by using an electrodynamic model accounting for the resistive and capacitive effects, see (6) in
+Appendix A. Defects (voids, bubbles, water trees) in the XLPE insulation may cause stronger electric
+fields, see e.g. [1].
+Q2.1Define your computational domain, the equations solved and the boundary conditions. Where
+do you truncate the domain, and why? Discuss the role of the grounded screens: which regions
+actually influence the field in the insulation?
+Q2.2Can you simplify the geometry of your cable without degrading the precision (e.g. disregard
+details in the geometrical description)? Quantify the effect of each simplification.
+Q2.3How do the results vary with the mesh refinement? Plot the maximum field in the insula-
+tion and the capacitance versus the number of degrees of freedom, and identify where local
+refinement is needed.
+Q2.4Define the admissible field strength at the conductor screen and at the core screen from the
+datasheet (or, if absent, from a cited reference). Is the healthy cable within these limits?
+Q2.5Add a defect to the insulation of your cable. State its nature (e.g. gas void, water tree,
+protrusion of the semiconducting screen), its properties, size and position, and discuss what a
+defect in a 2D cross-section represents in 3D. Compare the field with and without defect along
+a radial cut. Does the cable withstand the defect?
+2
+
+=== PAGE 3 ===
+Q2.6Compute the resistive and displacement current densities in the cable. Is current conservation
+satisfied? Which current dominates in each material, and why?
+Q2.7Compute the per-unit-length capacitance (µF/km) and compare with the analytical value (13)
+and with the datasheet. State the assumptions of the analytical formula (in particular, how the
+semiconducting layers are treated). Does the capacitance vary with frequency? Why (not)?
+Q2.8Propose an improvement of the cable design with respect to the electric stress, and support it
+quantitatively.
+3 Magnetoquasistatic analysis
+Let us add now the magnetic part. We solve the time-harmonic magnetoquasistatic problem via a
+magnetic vector potential formulation, see (8) in Appendix A.
+Q3.1Define your computational domain, the equations solved and the boundary conditions. Where
+do you truncate the domain, and why? How do you impose the currents in the phase conduc-
+tors?
+Q3.2 Conductor model.Compare the skin depth in the conductor with its radius. Model the
+phase conductors (a) as stranded conductors (imposed uniform current density) and (b) as
+massive conductors (imposed net current, eddy currents allowed). Which assumption is more
+realistic for your cable, and how does it affect the results?
+Q3.3 Bonding.Implement the bonding assumed in Q1.3 with global quantities (net current and
+voltage per unit length in the sheaths, armour and pipe). Explain why using onlyj =−ıωσa
+in these regions does not correspond to a well-defined bonding condition.
+Q3.4Can you simplify the geometry without degrading the precision? Are the simplifications of
+Section 2 still valid here?
+Q3.5Check the mesh quality and refine where needed (element size compared with the skin depth
+in each conducting region). How do losses, resistance and inductance vary with the mesh
+refinement?
+Q3.6Get the magnetic flux density (or induction) in and around your cable.
+Q3.7Get the current density in the conducting parts of your cable.
+Q3.8Get the time-averaged Joule losses (kW/km) in each conducting part (conductors, sheaths,
+armour, pipe, environment).
+Q3.9Get the per-unit-length AC resistance (Ω/km), defined from the total losses. Compare it with
+the DC resistance and with the datasheet. Separate the contributions of skin/proximity effect
+and of sheath/armour losses.
+Q3.10Get the per-unit-length inductance (mH/km). How do you define it for a three-phase system?
+Does it vary with frequency? Compare with the datasheet.
+Q3.11Propose a design change that reduces the losses, and support it quantitatively.
+4 Coupled magneto-thermal analysis
+The time-averaged Joule losses of the magnetoquasistatic model are the heat source of the steady-state
+heat conduction problem (10) 1.
+1The thermal source is computed from the complex MVP{a}, withoutDof. Notation:<a>[ my function ]must
+appear in front of any function applied to{a}in the thermal formulation to indicate that the result of the operation is
+a real quantity.
+3
+
+=== PAGE 4 ===
+Linear case (constant conductivity)
+Q4.1Define the equations solved. How are the complex magnetoquasistatic fields turned into a real
+heat source?
+Q4.2Define the thermal computational domain and boundary conditions. How is the cable cooled?
+Apply aconvectivecondition (11) at the ground (or water/air) surface with a justified heat
+transfer coefficient. Where do you truncate the domain laterally and in depth? Why must the
+thermal domain be much larger than the electromagnetic one? Do you use one mesh or two?
+Q4.3The ambient temperature must be consistent with the datasheet rating conditions. How do
+the results vary with the mesh refinement and with the domain size?
+Q4.4Get the temperature distribution in the cable and identify the hot spot. Is it within the
+operating temperature limits (typically 90 ◦C for XLPE in continuous operation; check the
+datasheet)?
+Q4.5Get the temperature distribution around the cable. What is the maximum temperature at the
+ground/air interface? Compare with a Dirichlet conditionT=T amb at the surface.
+Q4.6 Validation.Compare your conductor temperature with the analytical estimate of Appendix B
+(IEC 60287 approach). At the datasheet ampacity and laying conditions, does your model
+predict the admissible conductor temperature? Explain the differences.
+Nonlinear case (temperature-dependent conductivity)
+Till this point, we have considered that the conductivityσdoes not depend on the temperatureT.
+Let us now account for the temperature-dependent electrical conductivity (12) in the copper and
+aluminum parts. Solve the coupled nonlinear problem, iterating between the magnetoquasistatic and
+the thermal problems.
+Q4.7Define your convergence criterion precisely: which quantity, which norm, which tolerance (e.g.
+relative increment of the temperature below 10 −6). How many nonlinear iterations do you
+need? Is the convergence influenced by the mesh density? Plot the convergence history.
+Q4.8Compare all magnetoquasistatic and thermal quantities of Sections 3 and 4 (flux density,
+current density, losses, AC resistance, inductance, temperatures) with the linear case, with
+field maps. Which quantities change significantly, and why?
+Q4.9Is the linear model conservative or not? What does this imply for the cable rating?
+5 Additional investigation (not optional)
+Depending on the type of cable system you choose, it may be useful to adapt e.g.:
+•An under-sea cable may be laying in a pipe, buried in soil or directly in water: what would be
+the impact of the different environment?
+•Different cooling conditions: vary the burial depth, include a duct, consider soil drying around
+the cable, or the distance between the cable and the ground for an aerial cable. . .
+•Single-point versus solid bonding, or cross-bonding.
+•Arrangement of single-core cables (trefoil versus flat), spacing, several circuits, or multiple cables
+on a cable tray: what is the best cable arrangement for a given specification?
+•Nonlinear magnetic behaviour of the steel armour.
+•Symmetry or (anti-)periodicity conditions to reduce the model.
+•Monolithic coupling of the magnetoquasistatic and thermal problems.
+4
+
+=== PAGE 5 ===
+•A 2D axisymmetric model of a spherical void in the insulation.
+•Any idea you may get when working on this cable project!
+Once you have presented milestone M1, the teaching team will indicate the precise additional inves-
+tigation to perform. It could be one of the possibilities above or something similar.
+6 Deliverables
+Code.Thegeoandprofiles you have created and/or modified should be included. The submitted
+version is identified by the git tagfinal. The repository must contain aREADMEstating the Gmsh
+and GetDP versions used, the exact commands (or Onelab parameter settings) that reproduce each
+result in the slides, and what each file does. All cable, material and excitation data must be exposed
+as Onelab parameters. The code must run without errors and reproduce the results shown in the
+slides.
+Slides.Submit the slides (PDF) before the oral examination. They consist of
+•amain partof about 15 slides for the 15 minute talk, presenting your modelling approach,
+verification, validation, main results and design proposals;
+•anappendixwith at least one slide per question (Q1.1 to the last question of Section 4), labelled
+with the question number, and including the field maps listed below;
+•the completedresults summary table(Table 1).
+Electrodynamic analysis:
+•Post-processing map of the electric potential in the cable area.
+•Post-processing map of the electric field in the cable area (with and without defect).
+•Post-processing map of the displacement current in the cable area (with and without defect).
+•Electric field stress of the cable in a phase (cut in the radial direction) with and without defect
+in the insulation.
+•Per-unit-length capacitance (µF/km), comparison with analytical capacitance and datasheet.
+Magnetoquasistatic analysis:
+•Post-processing map of the magnetic flux density norm in the cable area.
+•Post-processing map of the current density norm in the conducting parts of your cable.
+•Joule losses (kW/km) in each conducting part of your cable.
+•Per-unit-length AC resistance (Ω/km).
+•Per-unit-length inductance (mH/km).
+Coupled magneto-thermal analysis:
+•Post-processing map of the temperature in the cable.
+•Post-processing map of the temperature outside the cable.
+•Convergence history of the nonlinear iterations.
+For the nonlinear coupled case withσ(T), the same maps and values, compared with the linear case.
+5
+
+=== PAGE 6 ===
+Quantity FE (linear) FE (σ(T)) Reference∗
+Max. field at conductor screen (kV/mm) –
+Max. field with defect (kV/mm) –
+Capacitance (µF/km) –
+DC resistance (Ω/km) –
+AC resistance (Ω/km)
+Inductance (mH/km)
+Losses (kW/km): conductors / sheaths / armour and pipe
+Max. conductor temperature ( ◦C)
+Max. surface temperature ( ◦C)
+Nonlinear iterations – –
+Table 1: Results summary table (to be completed in the slides). ∗Analytical value (Appendix B) or datasheet; state which.
+Oral examination.Each student presents for 15 minutes, followed by a 15-minute Q&A. Questions
+may address any item of this assignment, the code, and the assumptions and limitations of your model.
+You must be able to explain every line of code you submit.
+Use of AI tools.You may use AI tools for programming support, provided you declare how you
+used them in theREADME. You remain fully responsible for, and will be questioned on, all submitted
+code and results.
+7 Assessment
+Assesment is based on the submitted code, the slides, the presentation and the Q&A. The presentation
+must include: Modelling choices, Verification and validation, Results, and Design and additional
+investigation. Each criterion has a weight in the final grade as shown in the table below. Pay attention
+to the time managment of your presentation, it must not exceed 15 minutes.
+Criterion Description Weight
+Modelling choices Well-posed domains, boundary conditions, excitation, bond-
+ing and simplifications, all justified.
+20 %
+Verification and validation Mesh convergence, analytical checks, comparison with the
+datasheet, critical discussion of discrepancies.
+20 %
+Results Completeness and correctness of the requested quantities and
+field maps; reproducible code.
+20 %
+Design and additional investi-
+gation
+Quantified design proposals; depth and originality of the ad-
+ditional investigation.
+15 %
+Q&A Understanding of the physics, the formulations and the code. 25 %
+A Governing equations and conventions
+Conventions.All fields are time-harmonic phasors at angular frequencyω= 2πf, withx(t) =
+Re{xeıωt}, i.e. phasors arepeakamplitudes, as in GetDP. Report voltages and currents as RMS
+values and losses as time averages. For a balanced system with RMS line voltageUand RMS phase
+currentI, the phasors imposed on phasek= 0,1,2 are
+Vk =
+√
+2U√
+3 e−ı2πk/3, I k =
+√
+2Ie −ı2πk/3.(1)
+For example,U= 132 kV gives a phase-to-ground peak voltage of about 107.8 kV.
+Electrodynamics.The time-harmonic electrodynamic problem reads
+curle = 0,(2)
+curlh =j +ıωd ⇒div (j +ıωd ) = 0,(3)
+j =σe ,(4)
+d =ϵe ,(5)
+6
+
+=== PAGE 7 ===
+withe the electric field,h the magnetic field,j the electric current density,d the electric flux density,
+σthe conductivity andϵthe permittivity. With the electric scalar potentialv,e =−gradv, one gets
+−div
+ 
+(σ+ıωϵ) gradv
+
+= 0,(6)
+completed with Dirichlet conditions:v=V k on conductorkandv= 0 on the grounded screens.
+Magnetoquasistatics.In 2D, witha =a z ˆzandb = curla :
+curl (νcurla)−j = 0,(7)
+where
+j =
+
+
+
+js = Ik
+Ak
+ˆzstranded conductork,
+−σ(ıωa + gradv) massive conductor or sheath,
+(8)
+withA k the cross-section of conductork, and gradv=−(U m/ℓ) ˆzuniform in each massive regionm.
+Each massive region is closed either by an imposed net current
+R
+Ωm
+j·ˆzds=I m (e.g.I m = 0 for a
+single-point bonded sheath) or by an imposed voltage per unit length (e.g.U m = 0 for solid bonding).
+At the boundary of the computational domain, ˆn×a = 0. The displacement-current term−ω 2ϵa of
+darwin formulation.prois negligible at power frequency.
+The time-averaged Joule loss density and the AC resistance per phase are
+p= |j|2
+2σ , R AC = Ptot
+3I2 ,(9)
+withP tot the total losses per unit length andIthe RMS phase current. Note thatpmust be computed
+with thetotalcurrent density, not only with−ıωσa .
+Thermal.The steady-state heat conduction equation reads
+−div (κgradT) =Q,(10)
+withTthe temperature (K),κthe thermal conductivity (W/(m·K)), andQ=pthe heat source
+(W/m3) given by (9). At a surface in contact with air or water, a convective condition
+−κ∂T
+∂n =h(T−T amb) (11)
+applies, withhthe heat transfer coefficient (W/(m 2·K)). The conditions on the truncation boundaries
+(fixed temperature or zero flux) must be justified.
+Temperature-dependent conductivity.
+σ(T) = σ0
+1 +α(T−T ref),(12)
+withσ 0 the conductivity atT ref = 20◦C, andαequal to 0.00386 K −1 for the copper and 0.00390 K −1
+for the aluminum.
+B Analytical reference values
+Capacitanceof a single screened core with insulation between radiir i andr o (to be defined with
+respect to the semiconducting layers):
+C= 2πϵ0ϵr
+ln(ro/ri).(13)
+7
+
+=== PAGE 8 ===
+DC resistance and skin depth:
+RDC = 1
+σA, δ=
+r 2
+ωµσ .(14)
+Conductor temperature (IEC 60287 approach, simplified).For a buried cable, the conductor
+temperature rise can be estimated from a ladder of thermal resistances per unit length (T 1: insulation,
+T2: bedding,T 3: serving,T 4: soil), with the losses in the conductors (Wc), sheaths (λ1Wc) and armour
+(λ2Wc). The soil thermal resistance of a single cable of outer diameterD e buried at depthLis given
+by Kennelly’s formula:
+T4 = ρT
+2π ln
+
+u+
+p
+u2−1
+
+, u= 2L
+De
+,(15)
+withρ T = 1/κthe soil thermal resistivity. This formula assumes an isothermal ground surface. See
+IEC 60287-1-1 [2] and IEC 60287-2-1 [3] for three-core cables, sheath and armour loss factors, and
+groups of cables.
+C Example cable
+The cable in Fig. 1 is a three-core cable with stranded copper conductors and cross linked polyethylene
+(XLPE) as insulating material. A semi-conductor layer surrounds the copper and the XLPE insulation.
+Each single core is surrounded by an aluminum polyethylene laminated (APL) sheath. The group of
+the three cores is sheathed by polyethylene. Both wire armour and external pipe are made of steel.
+Finally, the external covering of the pipe is a polyethylene layer. The cable is placed at a depth of
+1.2 m. The three-phase voltages and currents are balanced at frequencyf= 50 Hz. The RMS value of
+the line voltage is 132 kV. According to the cable technical data, the maximum field strength at the
+conductor and core screens is 10.3 kV/mm and 4.9 kV/mm, respectively. The ambient temperature is
+Tamb = 15◦C, and the operating temperature of the cable varies between 70 ◦C and 90 ◦C [1].
+14
+With the CityCable the advantages of pipe 
+type cables and XLPE cables are combined. 
+The cable has been developed especially for 
+use in urban cable networks for retroﬁ  tting 
+and new installations. Major design details 
+have been determined to take account of the 
+use of existing cable pipe lines. The 
+CityCable concept of nkt cables allows the 
+cheap reconstruction of old pipe type cable 
+circuits and the economical and safe instal-
+lation of new cable connections in crowded 
+city areas.
+This provides:
+ fast and cheap cable replacement by 
+pulling the cable into the existing pipe
+ compact and strong three core design
+ maintenance-free service
+ no risk of environmental pollution
+ the possibility of pipe monitoring
+New generation:  cable with integrated 
+electromagnetic shielding for signiﬁ  cantly 
+reduced electromagnetic interference.
+Three Core XLPE Cables in Steel Pipe – CityCable VALFIT  ®
+copper conductor
+XLPE insulation
+watertight design
+radial water barrier (Al tape)
+polyethylene sheath
+laid-up cable cores
+ﬂ a t  s t e e l  w i r e  a r m o u r
+steel pipe
+polyethylene covering
+2X
+(F
+L)
+2Y
+V
+F
+ST
+2Y
+New generation:
+electromagnetic shielding for signiﬁ  cantly 
+construction code 2X(FL)2YVF ST2Y
+reduced electromagnetic interference.
+1st generation 2nd generation 3rd generation
+up to 220 kV
+up to 220 kV
+with magnetic shield
+Figure 1: Left: Picture of a high voltage three-phase underground cable from NKTcables. Right: Geometrical model, the HV cable
+comprises: three copper stranded conductors (red), XLPE (green), semiconductors (pink and yellow), APL-sheath (dark blue),
+steel armour and pipe (grey), air (light blue).
+Parameter dimensions [mm]
+Conductor diameter 18.4
+Inner semiconductor thickness 1.4
+XLPE-insulation thickness 11.0
+Outer semiconductor thickness 1.4
+APL-sheath thickness 2.0
+Polyethylene-sheath thickness 1.0
+Steel-armour thickness 2.0
+Steel-pipe thickness 4.0
+Polyethylene-covering thickness 1.0
+Outer diameter 135.0
+Table 2: Example geometrical data.
+8
+
+=== PAGE 9 ===
+Material ϵr µr σ[S/m] κ[W/(m·K)]
+copper 1 1 5.99e7 400
+steel 1 4a 4.7e6 50.2
+aluminum 1 1 3.77e7 237
+polyethylene 2.25 1 1.0e-18 0.46
+semiconductor 2.25 1 2 10
+XLPE 2.5 1 1.0e-18 0.46
+soilb 10 1 1.0e-2 1.0c
+Table 3: Example electromagnetic and thermal material properties.
+aValue from [1]. The permeability of armour steel depends strongly on the grade and field level (often in the hundreds, and
+nonlinear); justify your choice and discuss its influence on the losses. bIndicative values; soil properties vary widely with composition
+and moisture content. cCorresponds to the thermal resistivity of 1 K·m/W commonly used for cable rating; about 0.4 W/(m·K) for
+dry soil.
+References
+[1] S. Conti, E. Dilettoso, S.A. Rizzo, “Electromagnetic and thermal analysis of high voltage three-
+phase underground cables using finite element method”,In IEEE International Conference on
+Environment and Electrical Engineering and 2018 IEEE Industrial and Commercial Power Systems
+Europe (EEEIC / I&CPS Europe), Palermo, Italy, June 12-15, 2018.https://ieeexplore.ieee.
+org/document/8525354.
+[2] IEC 60287-1-1,Electric cables – Calculation of the current rating – Part 1-1: Current rating
+equations (100 % load factor) and calculation of losses – General.
+[3] IEC 60287-2-1,Electric cables – Calculation of the current rating – Part 2-1: Thermal resistance
+– Calculation of thermal resistance.
+9
+
