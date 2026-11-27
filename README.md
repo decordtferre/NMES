@@ -11,8 +11,8 @@ Run from the repository root. This generates the magnetic mesh and baseline
 results:
 
 ```sh
-/Applications/Gmsh.app/Contents/MacOS/gmsh -2 magnetodynamic_formulation.geo -format msh2 -o magnetodynamic_formulation.msh
-/usr/local/bin/getdp magnetodynamic_formulation.pro -msh magnetodynamic_formulation.msh -solve Magnetodynamics
+gmsh -2 magnetodynamic_formulation.geo -format msh2 -o magnetodynamic_formulation.msh
+getdp magnetodynamic_formulation.pro -msh magnetodynamic_formulation.msh -solve Magnetodynamics
 ```
 
 Baseline Onelab settings:

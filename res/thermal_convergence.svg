@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+<rect width="100%" height="100%" fill="white"/>
+<text x="400" y="25" text-anchor="middle" font-family="sans-serif" font-size="16">Thermal-electromagnetic convergence</text>
+<text x="20" y="165" transform="rotate(-90 20 165)" text-anchor="middle" font-family="sans-serif" font-size="12">Average temperature [C]</text>
+<text x="20" y="405" transform="rotate(-90 20 405)" text-anchor="middle" font-family="sans-serif" font-size="12">Temperature change [C]</text>
+<line x1="75" y1="280.0" x2="770" y2="280.0" stroke="#dddddd"/>
+<text x="65" y="284.0" text-anchor="end" font-family="sans-serif" font-size="11">70</text>
+<line x1="75" y1="455.0" x2="770" y2="455.0" stroke="#eeeeee"/>
+<text x="65" y="459.0" text-anchor="end" font-family="sans-serif" font-size="11">0.0</text>
+<line x1="75" y1="225.0" x2="770" y2="225.0" stroke="#dddddd"/>
+<text x="65" y="229.0" text-anchor="end" font-family="sans-serif" font-size="11">78</text>
+<line x1="75" y1="431.2" x2="770" y2="431.2" stroke="#eeeeee"/>
+<text x="65" y="435.2" text-anchor="end" font-family="sans-serif" font-size="11">14.7</text>
+<line x1="75" y1="170.0" x2="770" y2="170.0" stroke="#dddddd"/>
+<text x="65" y="174.0" text-anchor="end" font-family="sans-serif" font-size="11">85</text>
+<line x1="75" y1="407.5" x2="770" y2="407.5" stroke="#eeeeee"/>
+<text x="65" y="411.5" text-anchor="end" font-family="sans-serif" font-size="11">29.5</text>
+<line x1="75" y1="115.0" x2="770" y2="115.0" stroke="#dddddd"/>
+<text x="65" y="119.0" text-anchor="end" font-family="sans-serif" font-size="11">92</text>
+<line x1="75" y1="383.8" x2="770" y2="383.8" stroke="#eeeeee"/>
+<text x="65" y="387.8" text-anchor="end" font-family="sans-serif" font-size="11">44.2</text>
+<line x1="75" y1="60.0" x2="770" y2="60.0" stroke="#dddddd"/>
+<text x="65" y="64.0" text-anchor="end" font-family="sans-serif" font-size="11">100</text>
+<line x1="75" y1="360.0" x2="770" y2="360.0" stroke="#eeeeee"/>
+<text x="65" y="364.0" text-anchor="end" font-family="sans-serif" font-size="11">58.9</text>
+<polyline points="75.0,214.6 132.9,167.3 190.8,138.2 248.8,120.4 306.7,109.6 364.6,102.9 422.5,98.8 480.4,96.3 538.3,94.8 596.2,93.9 654.2,93.3 712.1,93.0 770.0,92.8" fill="none" stroke="#1565c0" stroke-width="2"/>
+<polyline points="75.0,277.9 132.9,237.8 190.8,213.1 248.8,198.0 306.7,188.7 364.6,183.1 422.5,179.6 480.4,177.5 538.3,176.2 596.2,175.4 654.2,174.9 712.1,174.6 770.0,174.5" fill="none" stroke="#e65100" stroke-width="2"/>
+<polyline points="75.0,360.0 132.9,397.1 190.8,419.7 248.8,433.4 306.7,441.8 364.6,446.9 422.5,450.1 480.4,452.0 538.3,453.2 596.2,453.9 654.2,454.3 712.1,454.6 770.0,454.7" fill="none" stroke="#2e7d32" stroke-width="2"/>
+<line x1="75" y1="60" x2="75" y2="280" stroke="#333"/>
+<line x1="75" y1="280" x2="770" y2="280" stroke="#333"/>
+<line x1="75" y1="360" x2="75" y2="455" stroke="#333"/>
+<line x1="75" y1="455" x2="770" y2="455" stroke="#333"/>
+<text x="75" y="485" font-family="sans-serif" font-size="12">Iteration 1</text>
+<text x="770" y="485" text-anchor="end" font-family="sans-serif" font-size="12">Iteration 13</text>
+<text x="590" y="55" font-family="sans-serif" font-size="12" fill="#1565c0">Core average</text>
+<text x="590" y="73" font-family="sans-serif" font-size="12" fill="#e65100">Screen average</text>
+<text x="590" y="91" font-family="sans-serif" font-size="12" fill="#2e7d32">Max temperature increment</text>
+</svg>

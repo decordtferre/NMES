@@ -158,6 +158,13 @@ inCurves[]  = Boundary{ Surface{allCables[]}; };
 bndCurves[] = allCurves[];
 bndCurves[] -= inCurves[];
 Physical Curve(402) = {bndCurves[]}; // Far-field truncation boundary
+If (Flag_DomainShape == 0)
+  c_ground[] = Curve In BoundingBox{-W_soil/2.0-e, -e, -e, W_soil/2.0+e, e, e};
+  c_thermal_far[] = bndCurves[];
+  c_thermal_far[] -= c_ground[];
+  Physical Curve(401) = {c_ground[]};       // Ground surface for thermal convection
+  Physical Curve(402) = {c_thermal_far[]}; // Thermal side and bottom truncation
+EndIf
 
 // --- Local Mesh Sizing (Skin-depth aware) ---
 MeshSize{ PointsOf{ Surface{allCables[]}; } }  = lc_ins;
