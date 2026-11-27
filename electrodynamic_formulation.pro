@@ -5,6 +5,43 @@ Include "Jacobian_Integration.pro";
 // 33 kV XLPE-AL 1x240+50 mm² Cable Model (Trefoil, 1m Burial)
 // =========================================================================
 
+DefineConstant[
+  // Excitation
+  Freq = {50.0, Name "Excitation/0 Frequency [Hz]"},
+  Vll_rms = {33000.0, Name "Electric/Excitation/0 Line-to-line RMS voltage [V]"},
+  Pa = {0.0, Name "Electric/Excitation/1 Phase A angle [rad]"},
+  Pb = {-2.0*Pi/3.0, Name "Electric/Excitation/2 Phase B angle [rad]"},
+  Pc = {2.0*Pi/3.0, Name "Electric/Excitation/3 Phase C angle [rad]"},
+
+  // Cable dimensions use the same Onelab names as electrodynamic_formulation.geo.
+  r_c = {0.0085, Name "Cable/0 Conductor radius [m] (d=17.0mm)"},
+  r_sc_in = {0.0093, Name "Cable/1 Inner semicon radius [m] (t=0.8mm)"},
+  r_ins = {0.0173, Name "Cable/2 Insulation radius [m] (d_ins=34.6mm)"},
+  r_sc_out = {0.0181, Name "Cable/3 Outer semicon radius [m] (t=0.8mm)"},
+  r_screen = {0.02015, Name "Cable/4 Copper screen radius [m] (d_screen=40.3mm)"},
+  r_sheath = {0.02275, Name "Cable/5 Outer sheath radius [m] (d_outer=45.5mm)"},
+  gap = {0.0005, Name "Laying/0 Gap between cables [m]"},
+  depth = {1.0, Name "Laying/1 Burial depth below ground surface [m]"},
+
+  // Relative permittivities
+  epsr_core = {1.0, Name "Electric/Materials/0 Core relative permittivity"},
+  epsr_semicon = {10.0, Name "Electric/Materials/1 Semicon relative permittivity"},
+  epsr_xlpe = {2.5, Name "Electric/Materials/2 XLPE relative permittivity"},
+  epsr_copper = {1.0, Name "Electric/Materials/3 Copper screen relative permittivity"},
+  epsr_pe = {2.3, Name "Electric/Materials/4 PE sheath relative permittivity"},
+  epsr_void = {1.0, Name "Electric/Materials/5 Void relative permittivity"},
+
+  // Electrical conductivities
+  sigma_Al = {3.30e7, Name "Electric/Materials/6 Aluminium conductivity at 20C [S/m]"},
+  sigma_semicon = {1.0, Name "Electric/Materials/7 Semicon conductivity [S/m]"},
+  sigma_XLPE = {1.0e-14, Name "Electric/Materials/8 XLPE conductivity [S/m]"},
+  sigma_Cu = {5.80e7, Name "Electric/Materials/9 Copper conductivity [S/m]"},
+  sigma_PE = {1.0e-14, Name "Electric/Materials/10 PE sheath conductivity [S/m]"},
+  sigma_void = {1.0e-15, Name "Electric/Materials/11 Void conductivity [S/m]"},
+
+  Flag_Degree_v = {1, Choices{1="Order 1 (linear)", 2="Order 2 (quadratic)"}, Name "Electric/FEM/0 Order of electric scalar potential"}
+];
+
 // ============================================================
 // 1. Group Definitions (Linked to Gmsh Physical Entities)
 // ============================================================
@@ -73,48 +110,31 @@ Function {
   eps0 = 8.854187817e-12;
 
   // Relative permittivities
-  epsilon[ Domain_Cores ]   = 1.0 * eps0;
-  epsilon[ Domain_ScIn ]    = 10.0 * eps0;
-  epsilon[ Domain_Ins ]     = 2.5 * eps0; // Table 3 in Assignment: eps_r = 2.5
-  epsilon[ Domain_ScOut ]   = 10.0 * eps0;
-  epsilon[ Domain_Screens ] = 1.0 * eps0;
-  epsilon[ Domain_Sheaths ] = 2.3 * eps0;
-  epsilon[ Domain_Defect ]  = 1.0 * eps0; // Gas void (air: eps_r = 1.0)
+  epsilon[ Domain_Cores ]   = epsr_core * eps0;
+  epsilon[ Domain_ScIn ]    = epsr_semicon * eps0;
+  epsilon[ Domain_Ins ]     = epsr_xlpe * eps0;
+  epsilon[ Domain_ScOut ]   = epsr_semicon * eps0;
+  epsilon[ Domain_Screens ] = epsr_copper * eps0;
+  epsilon[ Domain_Sheaths ] = epsr_pe * eps0;
+  epsilon[ Domain_Defect ]  = epsr_void * eps0;
 
   // Electric conductivities [S/m]
-  sigma[ Domain_Cores ]   = 3.30e7;  // Aluminium conductor at 20°C
-  sigma[ Domain_ScIn ]    = 1.0;     // Semi-conducting compound
-  sigma[ Domain_Ins ]     = 1.0e-14; // XLPE insulation
-  sigma[ Domain_ScOut ]   = 1.0;     // Semi-conducting compound
-  sigma[ Domain_Screens ] = 5.80e7;  // Copper screen
-  sigma[ Domain_Sheaths ] = 1.0e-14; // PE outer sheath
-  sigma[ Domain_Defect ]  = 1.0e-15; // Gas void
+  sigma[ Domain_Cores ]   = sigma_Al;
+  sigma[ Domain_ScIn ]    = sigma_semicon;
+  sigma[ Domain_Ins ]     = sigma_XLPE;
+  sigma[ Domain_ScOut ]   = sigma_semicon;
+  sigma[ Domain_Screens ] = sigma_Cu;
+  sigma[ Domain_Sheaths ] = sigma_PE;
+  sigma[ Domain_Defect ]  = sigma_void;
 
-  Freq = 50.0;
   omega = 2.0 * Pi * Freq;
 
-  // 33 kV rated line-to-line RMS voltage:
-  // Phase-to-ground RMS = 33000 / Sqrt(3) = 19052.56 V
-  // Phase-to-ground peak amplitude:
-  V0 = (33000.0 / Sqrt[3]) * Sqrt[2];
-
-  Pa = 0.0;
-  Pb = -2.0*Pi/3.0;
-  Pc =  2.0*Pi/3.0;
+  // Convert configured line-to-line RMS voltage to phase-to-ground peak voltage.
+  V0 = (Vll_rms / Sqrt[3]) * Sqrt[2];
 
   // Geometry dimensions for post-processing cuts
-  r_c       = 0.0085;
-  r_sc_in   = 0.0093;
-  r_ins     = 0.0173;
-  r_sc_out  = 0.0181;
-  r_screen  = 0.02015;
-  r_sheath  = 0.02275;
-  gap       = 0.0005;
-  depth     = 1.0;
   s         = 2.0*r_sheath + gap;
   yc0       = -depth + s/Sqrt[3]; // Center of Phase 0 (-0.9734418876)
-
-  Flag_Degree_v = 1;
 }
 
 // ============================================================
