@@ -64,8 +64,26 @@ Slide values in mH/km:
 | Single-point | 0.3862 | 0.3855 | 0.3829 | 0.3751 |
 | Solidly bonded | 0.3847 | 0.3794 | 0.3618 | 0.3194 |
 
-The slides' Q4.8 temperature-dependent results and resistance breakdowns are
-not computed by the models in this repository.
+For the coupled Q4.8 calculation, use a larger rectangular mesh:
+
+```sh
+gmsh -2 magnetodynamic_formulation.geo -format msh2 -o thermal.msh \
+  -setnumber Flag_DomainShape 0 -setnumber W_soil 12 \
+  -setnumber H_soil 8 -setnumber lc_far 0.2
+getdp thermal_formulation.pro -msh thermal.msh -solve MagnetoThermal \
+  -setnumber Flag_DomainShape 0
+```
+
+The resulting peak core/screen temperatures are approximately 90.2/84.3 °C
+and total loss is 86.9 kW/km; these do **not** exactly reproduce the slide
+values of about 96/84.5 °C and 88.13 kW/km. The model uses a single mesh,
+15 °C ambient, soil conductivity 1/1.2 W/(m K), and an assumed ground
+convection coefficient of 5 W/(m² K). Thermal cable conductivities and
+metal temperature coefficients follow the included reference paper; the
+screen is approximated as a homogeneous copper annulus. These inputs are
+Onelab parameters. Iteration stops at a relative magnetic residual of 1e-6
+or an absolute residual of 1e-10, with at most 30 iterations. The thermal solve
+currently requires zero electrical conductivity in the soil and semiconductors.
 
 ## Files
 
@@ -73,6 +91,7 @@ not computed by the models in this repository.
 |---|---|
 | `magnetodynamic_formulation.geo` | Magnetic-model cable/soil geometry, physical regions, mesh and geometry Onelab settings. |
 | `magnetodynamic_formulation.pro` | Magnetic FEM formulation, excitation/material Onelab settings and post-processing. |
+| `thermal_formulation.pro` | Coupled heat-conduction and magnetic solves, thermal Onelab inputs and temperature/field maps. |
 | `electrodynamic_formulation.geo` | Electric-model cable/soil/defect geometry, physical regions and mesh settings. |
 | `electrodynamic_formulation.pro` | Electric FEM formulation, excitation/material/cable Onelab settings and post-processing. |
 | `Jacobian_Integration.pro` | Shared GetDP Jacobians and integration rules. |
@@ -88,6 +107,7 @@ not computed by the models in this repository.
 | `res/az.pos`, `res/bm.pos` | Magnetic vector potential and flux-density maps. |
 | `res/j.pos`, `res/jm.pos`, `res/jz.pos`, `res/rhoj2.pos` | Magnetic current-density and loss-density maps. |
 | `res/losses_*.dat` | Integrated losses by part and phase. |
+| `res/temperature*.pos`, `res/thermal_*.pos`, `res/thermal_losses_*.dat` | Coupled temperatures, magnetic fields and losses. |
 | `res/R_*.dat`, `res/L_*.dat`, `res/mag_energy.dat` | Phase resistance, inductance and magnetic energy. |
 | `res/I_screenA.dat`, `res/U_screenA.dat`, `res/U.dat` | Screen current and voltage outputs. |
 | `res/v.pos`, `res/v_3ph.pos`, `res/e.pos`, `res/em*.pos`, `res/d.pos`, `res/dm.pos`, `res/j_disp.pos`, `res/j_tot.pos` | Electric potential, field, displacement and current-density maps/cuts. |

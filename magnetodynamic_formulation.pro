@@ -8,6 +8,14 @@
 Include "Jacobian_Integration.pro";
 
 DefineConstant[
+  Flag_Thermal = {0, Visible 0, Name "Thermal/0 Coupled calculation"},
+  Flag_DomainShape = {1, Choices{0, 1}, Name "Domain/0 Truncation boundary shape"},
+  r_sc_out = {0.0181, Name "Cable/3 Outer semicon radius [m] (t=0.8mm)"},
+  r_screen = {0.02015, Name "Cable/4 Copper screen radius [m] (d_screen=40.3mm)"},
+  A_screen_nom = {50.e-6, Name "Cable/6 Copper screen metallic area [m^2]"},
+  alpha_Al = {0.00390, Name "Thermal/1 Aluminium temperature coefficient [1/K]"},
+  alpha_Cu = {0.00386, Name "Thermal/2 Copper temperature coefficient [1/K]"},
+  T_ref = {20, Name "Thermal/3 Conductivity reference temperature [C]"},
   // 1. Excitation & Frequency (Q3.1, Q3.10)
   Freq  = {50.0,  Name "Excitation/0 Frequency [Hz]"},
   I_rms = {415.0, Name "Excitation/1 RMS phase current [A]"},
@@ -47,7 +55,11 @@ Group {
   Ins_C = Region[{123, 153}];
 
   Soil    = Region[300];
-  Bnd_Mag = Region[402];
+  If (Flag_DomainShape == 0)
+    Bnd_Mag = Region[{401, 402}];
+  Else
+    Bnd_Mag = Region[402];
+  EndIf
 
   // Armour and Pipe (Q3.8: absent for 33 kV unarmoured single-core cables)
   Armour  = Region[{}];
@@ -95,12 +107,16 @@ Function {
 
   // Screen ring (r_sc_out = 18.1 mm, r_screen = 20.15 mm -> A_ring = 246.34 mm^2)
   // Effective conductivity scaled so the annulus has the resistance of the 50 mm^2 Cu wire screen
-  A_screen_nom  = 50.0e-6;
-  A_screen_ring = Pi * (0.02015 * 0.02015 - 0.0181 * 0.0181);
+  A_screen_ring = Pi * (r_screen * r_screen - r_sc_out * r_sc_out);
   sigma_Cu_eff  = sigma_Cu * (A_screen_nom / A_screen_ring);
 
-  sigma[Cores]   = sigma_Al;
-  sigma[Screens] = sigma_Cu_eff;
+  If (Flag_Thermal)
+    sigma[Cores] = sigma_Al / (1 + alpha_Al * ($1 - T_ref));
+    sigma[Screens] = sigma_Cu_eff / (1 + alpha_Cu * ($1 - T_ref));
+  Else
+    sigma[Cores] = sigma_Al;
+    sigma[Screens] = sigma_Cu_eff;
+  EndIf
   sigma[Soil]    = sigma_soil;
   If (Flag_IncludeSemicon == 1)
     sigma[Semicon] = sigma_sc;
@@ -219,6 +235,9 @@ Formulation {
   { Name Magnetodynamic_a_2D; Type FemEquation;
     Quantity {
       { Name a;  Type Local; NameOfSpace Hcurl_a_Mag_2D; }
+      If (Flag_Thermal)
+        { Name T; Type Local; NameOfSpace Hgrad_Thermal; }
+      EndIf
 
       // Massive conductors & screens
       { Name ur; Type Local;  NameOfSpace Hregion_u_Mag_2D; }
@@ -234,6 +253,16 @@ Formulation {
     Equation {
       Galerkin { [ nu[] * Dof{d a}, {d a} ];
         In Domain_Mag; Jacobian Vol; Integration I1; }
+      If (Flag_Thermal)
+      Galerkin { DtDof [ sigma[<T>[{T}]] * Dof{a}, {a} ];
+        In DomainC_Mag; Jacobian Vol; Integration I1; }
+      Galerkin { [ sigma[<T>[{T}]] * Dof{ur}, {a} ];
+        In DomainC_Mag; Jacobian Vol; Integration I1; }
+      Galerkin { DtDof [ sigma[<T>[{T}]] * Dof{a}, {ur} ];
+        In DomainC_Mag; Jacobian Vol; Integration I1; }
+      Galerkin { [ sigma[<T>[{T}]] * Dof{ur}, {ur} ];
+        In DomainC_Mag; Jacobian Vol; Integration I1; }
+      Else
       Galerkin { DtDof [ sigma[] * Dof{a}, {a} ];
         In DomainC_Mag; Jacobian Vol; Integration I1; }
 
@@ -243,6 +272,7 @@ Formulation {
         In DomainC_Mag; Jacobian Vol; Integration I1; }
       Galerkin { [ sigma[] * Dof{ur}, {ur} ];
         In DomainC_Mag; Jacobian Vol; Integration I1; }
+      EndIf
 
       GlobalTerm { [ Dof{I}, {U} ]; In DomainCWithI_Mag; }
 
@@ -254,8 +284,13 @@ Formulation {
       Galerkin { DtDof [ Ns[]/Sc[] * Dof{a}, {ir} ];
         In DomainS_Mag; Jacobian Vol; Integration I1; }
 
+      If (Flag_Thermal)
+      Galerkin { [ Ns[]/Sc[] / sigma[<T>[{T}]] * Ns[]/Sc[] * Dof{ir}, {ir} ];
+        In DomainS_Mag; Jacobian Vol; Integration I1; }
+      Else
       Galerkin { [ Ns[]/Sc[] / sigma[] * Ns[]/Sc[] * Dof{ir}, {ir} ];
         In DomainS_Mag; Jacobian Vol; Integration I1; }
+      EndIf
       GlobalTerm { [ Dof{Us}, {Is} ]; In DomainS_Mag; }
     }
   }
