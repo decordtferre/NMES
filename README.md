@@ -1,121 +1,107 @@
 # NMES cable models
 
-## Versions
+Tested with Gmsh 4.15.2 and GetDP 3.5.0. Commands below use `gmsh` and
+`getdp` on the PATH; on macOS, `gmsh` may instead be
+`/Applications/Gmsh.app/Contents/MacOS/gmsh`. Run from the repository root.
+Results are overwritten by the next run.
 
-- Gmsh 4.15.2
-- GetDP 3.5.0
+## Slides Q3.6–Q3.10
 
-## Reproduce slide results
-
-Run from the repository root. This generates the magnetic mesh and baseline
-results:
-
-```sh
-gmsh -2 magnetodynamic_formulation.geo -format msh2 -o magnetodynamic_formulation.msh
-getdp magnetodynamic_formulation.pro -msh magnetodynamic_formulation.msh -solve Magnetodynamics
-```
-
-Baseline Onelab settings:
-
-| Setting | Value |
-|---|---:|
-| Arrangement, burial, gap | Trefoil, 1 m, 0.0005 m |
-| Cable radii (`r_c`, `r_sc_in`, `r_ins`, `r_sc_out`, `r_screen`, `r_sheath`) | 0.0085, 0.0093, 0.0173, 0.0181, 0.02015, 0.02275 m |
-| Magnetic domain | Circular, `R_inf = 1 m` |
-| Mesh factor | 1 |
-| Conductor, bonding | Massive, solidly bonded |
-| System | Three phase |
-| Frequency, phase current | 50 Hz, 415 A RMS |
-| Conductivity (`Al`, `Cu`, semicon, soil) | 3.538e7, 5.80e7, 2, 0 S/m; semicon disabled |
-
-| Slide | Result file(s) | Baseline result |
-|---|---|---|
-| 1 — magnetic flux density | `res/bm.pos` | Peak \|B\| ≈ 16.5 mT |
-| 2 — current density | `res/jm.pos`, `res/I_screenA.dat` | Peak Al \|J\| ≈ 2.86 A/mm²; screen current ≈ 64.7 A RMS |
-| 3 — losses | `res/losses_total.dat`, `res/losses_conductors.dat`, `res/losses_sheaths.dat` | 70.320, 65.198, 5.122 kW/km |
-| 4 — AC resistance | `res/R_A.dat`, `res/R_B.dat`, `res/R_C.dat` | Phase A ≈ 0.1361 Ω/km |
-| 5 — inductance | `res/mag_energy.dat`, `res/L_A.dat`, `res/L_B.dat`, `res/L_C.dat` | 0.098025 J/m; ≈ 0.3794 mH/km |
-
-Slide 3's single-point-bonded case uses the same mesh:
+The defaults are 415 A RMS, 50 Hz, close trefoil, massive conductors and
+solidly bonded screens.
 
 ```sh
-/usr/local/bin/getdp magnetodynamic_formulation.pro -msh magnetodynamic_formulation.msh -solve Magnetodynamics -setnumber Flag_Bonding 0 -setnumber Freq 50
+gmsh magnetodynamic_formulation.geo -2 -format msh2 -o magnetic.msh
+getdp magnetodynamic_formulation.pro -msh magnetic.msh -solve Magnetodynamics
 ```
 
-It gives approximately 66.020 kW/km total loss and 0.816 kW/km screen loss.
-The same run gives slide 4's single-point AC resistance of about 0.1278 Ω/km.
+In `res/`, slides 1–5 use `bm.pos`, `jm.pos` and `I_screenA.dat`,
+`losses_*.dat`, `R_*.dat`, and `L_*.dat` and `mag_energy.dat`, respectively.
+For single-point bonding (slides 3–4):
 
-Slide 5's frequency table uses `Flag_Bonding = 0` for single-point and `1` for
-solid bonding. Run each frequency; copy `res/L_A.dat` before the next run
-because result files are overwritten.
+```sh
+getdp magnetodynamic_formulation.pro -msh magnetic.msh -solve Magnetodynamics -setnumber Flag_Bonding 0
+```
+
+For the uniform-current, no-screen resistance on slide 4:
+
+```sh
+getdp magnetodynamic_formulation.pro -msh magnetic.msh -solve Magnetodynamics -setnumber Flag_ConductorModel 1 -setnumber Flag_Bonding 2
+```
+
+For the frequency table on slide 5 (`0`: single-point, `1`: solid bonding):
 
 ```sh
 for bonding in 0 1; do
   for freq in 25 50 100 200; do
-    /usr/local/bin/getdp magnetodynamic_formulation.pro -msh magnetodynamic_formulation.msh -solve Magnetodynamics -setnumber Flag_Bonding "$bonding" -setnumber Freq "$freq"
+    getdp magnetodynamic_formulation.pro -msh magnetic.msh -solve Magnetodynamics -setnumber Flag_Bonding "$bonding" -setnumber Freq "$freq"
+    echo "bonding=$bonding frequency=$freq Hz"; tail -1 res/L_A.dat
   done
 done
 ```
 
-Slide values in mH/km:
-
-| Bonding | 25 Hz | 50 Hz | 100 Hz | 200 Hz |
-|---|---:|---:|---:|---:|
-| Single-point | 0.3862 | 0.3855 | 0.3829 | 0.3751 |
-| Solidly bonded | 0.3847 | 0.3794 | 0.3618 | 0.3194 |
-
-For the coupled Q4.8 calculation, use a larger rectangular mesh:
+## Coupled Q4.8 values shown on the slides
 
 ```sh
-gmsh -2 magnetodynamic_formulation.geo -format msh2 -o thermal.msh \
-  -setnumber Flag_DomainShape 0 -setnumber W_soil 12 \
-  -setnumber H_soil 8 -setnumber lc_far 0.2
-getdp thermal_formulation.pro -msh thermal.msh -solve MagnetoThermal \
-  -setnumber Flag_DomainShape 0
+cd section4
+gmsh magnetothermal.geo -2 -format msh2 -o magnetothermal.msh
+getdp magnetothermal.pro -msh magnetothermal.msh -solve MagThermal -setnumber Flag_SigmaT 1
+cd ..
 ```
 
-The resulting peak core/screen temperatures are approximately 90.2/84.3 °C
-and total loss is 86.9 kW/km; these do **not** exactly reproduce the slide
-values of about 96/84.5 °C and 88.13 kW/km. The model uses a single mesh,
-15 °C ambient, soil conductivity 1/1.2 W/(m K), and an assumed ground
-convection coefficient of 5 W/(m² K). Thermal cable conductivities and
-metal temperature coefficients follow the included reference paper; the
-screen is approximated as a homogeneous copper annulus. These inputs are
-Onelab parameters. Iteration stops at a relative magnetic residual of 1e-6
-or an absolute residual of 1e-10, with at most 30 iterations. The thermal solve
-currently requires zero electrical conductivity in the soil and semiconductors.
+`section4/res/` contains the magnetic maps, losses and inductance, plus
+`T_cores.pos` and `T_screens.pos`. The maxima are approximately 96.0 and
+84.5 °C; conductor and screen losses are 83.91 and 4.22 W/m. Divide their
+sum by `3*415^2` for 0.1706 Ω/km. Use `Flag_SigmaT 0` for the linear
+comparison. This model uses a 1 mm cable gap and an 18.3 mm outer-semiconductor
+radius, unlike the Section 3 defaults of 0.5 mm and 18.1 mm. It requires three
+cables and electrically non-conducting soil and semiconductors.
+
+## Section 5 environments
+
+From `section5/`, use the same parameters for both commands:
+
+```sh
+gmsh environment.geo -2 -format msh2 -o env.msh <parameters>
+getdp environment.pro -msh env.msh -solve MagThermal <parameters>
+```
+
+| Case | Replace `<parameters>` with | Peak core temperature |
+|---|---|---:|
+| Land | `-setnumber Flag_Env 0` | 95.99 °C |
+| Seabed | `-setnumber Flag_Env 1 -setnumber k_env 1.42857 -setnumber sigma_env 1` | 63.13 °C |
+| Water | `-setnumber Flag_Env 2 -setnumber sigma_env 4.5 -setnumber h_env 240.015` | 26.81 °C |
+| HDPE pipe, air | `-setnumber Flag_Env 3 -setnumber k_env 1.42857 -setnumber sigma_env 1 -setnumber k_fill 0.246227` | 95.53 °C |
+| HDPE pipe, flooded | `-setnumber Flag_Env 3 -setnumber k_env 1.42857 -setnumber sigma_env 1 -setnumber sigma_fill 4.5 -setnumber k_fill 5.84073` | 67.87 °C |
+| Steel pipe, air | `-setnumber Flag_Env 3 -setnumber k_env 1.42857 -setnumber sigma_env 1 -setnumber t_pipe 0.007 -setnumber Flag_PipeSteel 1 -setnumber k_pipe 50 -setnumber k_fill 0.283525` | 83.00 °C |
+
+`h_env` and `k_fill` are prescribed effective heat-transfer inputs; the
+GetDP model does not calculate convection in the water or pipe. The peak is
+the maximum in `res/T_cores.pos`. This model requires three cables and
+electrically non-conducting semiconductors.
 
 ## Files
 
-| File(s) | Purpose |
-|---|---|
-| `magnetodynamic_formulation.geo` | Magnetic-model cable/soil geometry, physical regions, mesh and geometry Onelab settings. |
-| `magnetodynamic_formulation.pro` | Magnetic FEM formulation, excitation/material Onelab settings and post-processing. |
-| `thermal_formulation.pro` | Coupled heat-conduction and magnetic solves, thermal Onelab inputs and temperature/field maps. |
-| `electrodynamic_formulation.geo` | Electric-model cable/soil/defect geometry, physical regions and mesh settings. |
-| `electrodynamic_formulation.pro` | Electric FEM formulation, excitation/material/cable Onelab settings and post-processing. |
-| `Jacobian_Integration.pro` | Shared GetDP Jacobians and integration rules. |
-| `test_nmes_cable.geo`, `test_pro.pro` | Earlier test geometry and electric formulation. |
-| `extracted_assignment.txt` | Assignment text extracted for reference. |
-| `electrodynamic_formulation.msh`, `magnetodynamic_formulation.msh` | Generated meshes for the two main models. |
-| `healthy.msh`, `defect.msh` | Healthy and defect electric-model meshes. |
-| `electrodynamic_formulation.pre`, `.res` | Preprocessed electric model and saved solution. |
-| `magnetodynamic_formulation.pre`, `.res` | Preprocessed magnetic model and saved solution. |
-| `p2_test`, `p2_temp`, `test_solve` (`.pre`, `.res`) | Earlier electric-model test runs. |
-| `q39_sim`, `test_bonding`, `test_mag` (`.pre`, `.res`) | Earlier magnetic-model test runs. |
-| `electrodynamic_formulation.db[.json]`, `magnetodynamic_formulation.db[.json]` | Saved Onelab parameter databases and JSON exports. |
-| `res/az.pos`, `res/bm.pos` | Magnetic vector potential and flux-density maps. |
-| `res/j.pos`, `res/jm.pos`, `res/jz.pos`, `res/rhoj2.pos` | Magnetic current-density and loss-density maps. |
-| `res/losses_*.dat` | Integrated losses by part and phase. |
-| `res/temperature*.pos`, `res/thermal_*.pos`, `res/thermal_losses_*.dat` | Coupled temperatures, magnetic fields and losses. |
-| `res/R_*.dat`, `res/L_*.dat`, `res/mag_energy.dat` | Phase resistance, inductance and magnetic energy. |
-| `res/I_screenA.dat`, `res/U_screenA.dat`, `res/U.dat` | Screen current and voltage outputs. |
-| `res/v.pos`, `res/v_3ph.pos`, `res/e.pos`, `res/em*.pos`, `res/d.pos`, `res/dm.pos`, `res/j_disp.pos`, `res/j_tot.pos` | Electric potential, field, displacement and current-density maps/cuts. |
-| `res/C*.dat`, `res/V0.dat`, `res/energy.dat`, `res/we0.dat` | Capacitance, applied voltage and electric-energy outputs. |
-| `res/maps.opt` | Gmsh display options for generated maps. |
-| `res/electric_stress_radial_cut.png`, `res/mesh_convergence.png` | Saved electric stress and mesh-convergence figures. |
-| `.DS_Store` | macOS Finder metadata; not used by the models. |
-| `docs/33kV_1-core_XLPE-AL-RMP-FB-ST_CU_screen_DSEN$APP_MV_DS_EN (1).pdf` | Cable datasheet. |
-| `docs/Electromagnetic_and_thermal_analysis_of_high_voltage_three-phase_underground_cables_using_finite_element_method.pdf` | Reference paper. |
-| `docs/NMES_Assignment_2026.pdf`, `docs/NMES_questions.pdf` | Assignment and questions. |
-| `docs/slides ferre NMES.pptx` | Results presented in the slides. |
+- `electrodynamic_formulation.geo` / `.pro`: electric geometry and formulation.
+- `magnetodynamic_formulation.geo` / `.pro`: magnetic geometry and formulation.
+- `thermal_formulation.pro`: earlier coupled model using different thermal
+  assumptions; it is not the Q4.8 model above.
+- `test_nmes_cable.geo` / `test_pro.pro`: earlier electric test, using the
+  main electric geometry and a different XLPE permittivity.
+- `Jacobian_Integration.pro`: integration rules and Jacobians for the root models.
+- `section4/magnetothermal.geo` / `.pro`: coupled slide model; `mt_data.pro`
+  contains shared geometry data, `mqs_formulation.pro` and
+  `thermal_formulation.pro` contain the formulations, and
+  `Jacobian_Integration.pro` contains integration rules.
+- `section5/environment.geo` / `.pro`: environment model; `env_data.pro`
+  contains its inputs, while its `mqs_formulation.pro`,
+  `thermal_formulation.pro` and `Jacobian_Integration.pro` provide its
+  formulations and integration rules. It also includes `section4/mt_data.pro`.
+- `docs/`: assignment, reference documents, datasheet and slides;
+  `extracted_assignment.txt`: extracted assignment text.
+- `.msh`, `.pre`, `.res`, `.db`, `res/` and image files: generated meshes,
+  solver state, parameter databases and results; they can be regenerated.
+
+AI use: Claude produced the Section 4/5 models; Copilot assisted with code
+changes, verification and this README. The authors remain responsible for
+understanding and checking the submitted code and results.
