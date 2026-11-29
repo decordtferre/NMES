@@ -6,8 +6,7 @@
 // Linear case (constant sigma at 20 C): -setnumber Flag_SigmaT 0  (default)
 // Nonlinear case, sigma(T) of eq. (12):  -setnumber Flag_SigmaT 1
 //
-// The MQS part is the Section 3 formulation (mqs_formulation.pro,
-// changed only for sigma(T)), run with the Section 1 data below.
+// The MQS part is run with the Section 1 data below.
 
 Include "mt_data.pro";
 
@@ -37,21 +36,24 @@ DefineConstant[
   Flag_BottomBC = {0, Choices{0="Dirichlet T = T_amb (deep ground)", 1="Adiabatic"},
     Name "Thermal/3 Bottom condition"},
   k_Al   = {237.0,  Name "Thermal/4 Al conductivity [W/m/K]"},
-  k_ins  = {1/3.5,  Name "Thermal/6 XLPE, semiconductor and PE conductivity [W/m/K]"},
+  k_ins  = {1/3.5,  Name "Thermal/6 XLPE conductivity [W/m/K]"},
   k_soil = {1/1.2,  Name "Thermal/7 Soil conductivity [W/m/K]"},
   NL_tol   = {1e-6, Name "Thermal/8 Tolerance on the relative temperature increment"},
   NL_itmax = {50,   Name "Thermal/9 Maximum number of coupling iterations"},
+  k_semicon = {1/3.5, Name "Thermal/11 Semiconductor conductivity [W/m/K]"},
+  k_PE = {1/3.5, Name "Thermal/12 PE conductivity [W/m/K]"},
   Flag_Maps = 1
 ];
-If (NL_tol <= 0 || NL_itmax < 1 || I_rms <= 0)
-  Error["Current and tolerance must be positive, and the iteration limit at least 1"];
+If (NL_tol <= 0 || NL_itmax < 1 || I_rms <= 0 || k_Al <= 0 ||
+    k_Cu_bulk <= 0 || k_ins <= 0 || k_semicon <= 0 || k_PE <= 0 || k_soil <= 0)
+  Error["Current, tolerance and thermal conductivities must be positive; iteration limit must be at least 1"];
 EndIf
 
 // --- MQS model (Section 3) -------------------------------------------------------
 Include "mqs_formulation.pro";
 
-If (Flag_SingleCable != 0 || Flag_IncludeSemicon != 0 || sigma_soil != 0)
-  Error["Section 4 requires three cables and non-conducting semiconductors and soil"];
+If (Flag_SingleCable != 0)
+  Error["Section 4 requires three cables"];
 EndIf
 
 // --- Thermal regions and data ------------------------------------------------
@@ -71,8 +73,9 @@ Group {
 Function {
   kappa[Cores]   = k_Al;
   kappa[Screens] = k_scr;
-  kappa[Semicon] = k_ins;
-  kappa[Ins]     = k_ins;            // XLPE and PE sheath
+  kappa[Semicon] = k_semicon;
+  kappa[XLPE]    = k_ins;
+  kappa[PE]      = k_PE;
   kappa[Soil]    = k_soil;
   kappa[SoilTh]  = k_soil;
 }
@@ -173,7 +176,7 @@ PostOperation {
       Print[ it, OnRegion DomainDummyT, Format Table, File > StrCat[ResDir, "hist_it.dat"] ];
       Print[ dT, OnRegion DomainDummyT, Format Table, File > StrCat[ResDir, "hist_dT.dat"] ];
       Print[ Tint[Core_A], OnGlobal, Format Table, File > StrCat[ResDir, "hist_TintA.dat"] ];
-      Print[ Psource[DomainC_Mag], OnGlobal, Format Table, File > StrCat[ResDir, "hist_P.dat"] ];
+      Print[ Psource[Domain_The], OnGlobal, Format Table, File > StrCat[ResDir, "hist_P.dat"] ];
     }
   }
   { Name Mag_History; NameOfPostProcessing Magnetodynamic_a_2D;
@@ -184,7 +187,7 @@ PostOperation {
   }
   { Name Th_Global; NameOfPostProcessing Thermal_T;
     Operation {
-      Print[ Psource[DomainC_Mag], OnGlobal, Format Table, File StrCat[ResDir, "P_source.dat"] ];
+      Print[ Psource[Domain_The], OnGlobal, Format Table, File StrCat[ResDir, "P_source.dat"] ];
       Print[ Pconv[Sur_Conv], OnGlobal, Format Table, File StrCat[ResDir, "P_conv.dat"] ];
       Print[ Tint[Core_A], OnGlobal, Format Table, File StrCat[ResDir, "TintA.dat"] ];
       Print[ Tint[Core_B], OnGlobal, Format Table, File StrCat[ResDir, "TintB.dat"] ];

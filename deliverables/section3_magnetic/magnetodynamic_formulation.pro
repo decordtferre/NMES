@@ -19,12 +19,15 @@ DefineConstant[
   // 1. Excitation & Frequency (Q3.1, Q3.10)
   Freq  = {50.0,  Name "Excitation/0 Frequency [Hz]"},
   I_rms = {415.0, Name "Excitation/1 RMS phase current [A]"},
+  Pa = {0, Name "Excitation/2 Phase A angle [rad]"},
+  Pb = {-2*Pi/3, Name "Excitation/3 Phase B angle [rad]"},
+  Pc = {-4*Pi/3, Name "Excitation/4 Phase C angle [rad]"},
 
   // 2. Conductor & Bonding Models (Q3.2, Q3.3, Q3.9, Q3.11)
   Flag_ConductorModel = {0, Choices{0="Massive (eddy currents allowed)", 1="Stranded (uniform J)"}, Name "Model/0 Phase conductor model (Q3.2)"},
   Flag_Bonding        = {1, Choices{0="Single-point bonded (I_screen = 0)", 1="Solidly bonded (U_screen = 0)", 2="Open/Non-conducting screen"}, Name "Model/1 Screen bonding (Q3.3)"},
   Flag_SingleCable    = {0, Choices{0="3-phase system (3 cables)", 1="Single cable (Phase A only)"}, Name "Model/2 System configuration"},
-  Flag_IncludeSemicon = {0, Choices{0="Neglect semicon sigma (sigma=0)", 1="Include semicon sigma (sigma=2 S/m)"}, Name "Model/3 Semicon simplification (Q3.4)"},
+  Flag_IncludeSemicon = {0, Choices{0="Neglect semicon conductivity", 1="Include semicon conductivity"}, Name "Model/3 Semicon simplification (Q3.4)"},
 
   // 3. FEM Order (Q3.5)
   Flag_Degree_a = {1, Choices{1="Order 1 (linear)", 2="Order 2 (quadratic)"}, Name "FEM/0 Order of magnetic vector potential a"},
@@ -33,8 +36,19 @@ DefineConstant[
   sigma_Al   = {3.538e7, Name "Materials/0 Aluminium conductivity at 20C [S/m]"},
   sigma_Cu   = {5.80e7,  Name "Materials/1 Copper conductivity at 20C [S/m]"},
   sigma_sc   = {2.0,     Name "Materials/2 Semicon conductivity [S/m]"},
-  sigma_soil = {0.0,     Name "Materials/3 Soil conductivity [S/m]"}
+  sigma_soil = {0.0,     Name "Materials/3 Soil conductivity [S/m]"},
+  mur_Al = {1, Name "Magnetic materials/0 Aluminium relative permeability"},
+  mur_Cu = {1, Name "Magnetic materials/1 Copper relative permeability"},
+  mur_sc = {1, Name "Magnetic materials/2 Semiconductor relative permeability"},
+  mur_XLPE = {1, Name "Magnetic materials/3 XLPE relative permeability"},
+  mur_PE = {1, Name "Magnetic materials/4 PE relative permeability"},
+  mur_soil = {1, Name "Magnetic materials/5 Soil relative permeability"}
 ];
+
+If (sigma_sc < 0 || sigma_soil < 0 || mur_Al <= 0 || mur_Cu <= 0 ||
+    mur_sc <= 0 || mur_XLPE <= 0 || mur_PE <= 0 || mur_soil <= 0)
+  Error["Conductivities must be non-negative and relative permeabilities positive"];
+EndIf
 
 Group {
   // Individual Physical Regions from magnetodynamic_formulation.geo
@@ -55,6 +69,8 @@ Group {
   Ins_C = Region[{123, 153}];
 
   Soil    = Region[300];
+  XLPE    = Region[{121, 122, 123}];
+  PE      = Region[{151, 152, 153}];
   If (Flag_DomainShape == 0)
     Bnd_Mag = Region[{401, 402}];
   Else
@@ -77,6 +93,14 @@ Group {
     Ins     = Region[{Ins_A, Ins_B, Ins_C}];
   EndIf
 
+  PassiveConductors = Region[{}];
+  If (sigma_soil > 0)
+    PassiveConductors += Region[{Soil}];
+  EndIf
+  If (Flag_IncludeSemicon == 1 && sigma_sc > 0)
+    PassiveConductors += Region[{Semicon}];
+  EndIf
+
   // Active conducting screens (if Flag_Bonding == 2, screens treated as non-conducting to isolate core losses)
   If (Flag_Bonding == 2)
     ActiveScreens = Region[{}];
@@ -87,13 +111,13 @@ Group {
   // Conductor model selection (Q3.2: Massive vs. Stranded)
   If (Flag_ConductorModel == 0)
     // Massive conductors: eddy currents allowed in Cores and ActiveScreens
-    DomainC_Mag      = Region[{Cores, ActiveScreens}];
-    DomainCWithI_Mag = Region[{Cores, ActiveScreens}];
+    DomainC_Mag      = Region[{Cores, ActiveScreens, PassiveConductors}];
+    DomainCWithI_Mag = Region[{Cores, ActiveScreens, PassiveConductors}];
     DomainS_Mag      = Region[{}];
   Else
     // Stranded phase conductors: uniform J in Cores; eddy currents only in ActiveScreens
-    DomainC_Mag      = Region[{ActiveScreens}];
-    DomainCWithI_Mag = Region[{ActiveScreens}];
+    DomainC_Mag      = Region[{ActiveScreens, PassiveConductors}];
+    DomainCWithI_Mag = Region[{ActiveScreens, PassiveConductors}];
     DomainS_Mag      = Region[{Cores}];
   EndIf
 
@@ -103,7 +127,12 @@ Group {
 
 Function {
   mu0 = 4.e-7 * Pi;
-  nu[All] = 1. / mu0;
+  nu[Cores] = 1. / (mu0 * mur_Al);
+  nu[Screens] = 1. / (mu0 * mur_Cu);
+  nu[Semicon] = 1. / (mu0 * mur_sc);
+  nu[XLPE] = 1. / (mu0 * mur_XLPE);
+  nu[PE] = 1. / (mu0 * mur_PE);
+  nu[Soil] = 1. / (mu0 * mur_soil);
 
   // Screen ring (r_sc_out = 18.1 mm, r_screen = 20.15 mm -> A_ring = 246.34 mm^2)
   // Effective conductivity scaled so the annulus has the resistance of the 50 mm^2 Cu wire screen
@@ -131,11 +160,11 @@ Function {
   // Source current density for optional DomainS0_Mag
   js0[DomainS0_Mag] = Vector[0.0, 0.0, 0.0];
 
-  // Balanced 3-phase peak current phasors (Appendix A)
+  // Peak current phasors, balanced by default (Appendix A)
   I_peak = Sqrt[2.0] * I_rms;
-  Ia_re = I_peak;                        Ia_im = 0.0;
-  Ib_re = I_peak * Cos[-2.0 * Pi / 3.0]; Ib_im = I_peak * Sin[-2.0 * Pi / 3.0];
-  Ic_re = I_peak * Cos[-4.0 * Pi / 3.0]; Ic_im = I_peak * Sin[-4.0 * Pi / 3.0];
+  Ia_re = I_peak * Cos[Pa]; Ia_im = I_peak * Sin[Pa];
+  Ib_re = I_peak * Cos[Pb]; Ib_im = I_peak * Sin[Pb];
+  Ic_re = I_peak * Cos[Pc]; Ic_im = I_peak * Sin[Pc];
 }
 
 Constraint {
@@ -153,6 +182,14 @@ Constraint {
       If (Flag_SingleCable == 0)
         { Region Core_B; Value Complex[Ib_re, Ib_im]; }
         { Region Core_C; Value Complex[Ic_re, Ic_im]; }
+      EndIf
+
+      // The soil and disconnected semiconductor layers carry zero net current.
+      If (sigma_soil > 0)
+        { Region Soil; Value Complex[0.0, 0.0]; }
+      EndIf
+      If (Flag_IncludeSemicon == 1 && sigma_sc > 0)
+        { Region Semicon; Value Complex[0.0, 0.0]; }
       EndIf
 
       // Single-point bonding: net axial current in each screen is zero (I_screen = 0)
@@ -338,14 +375,12 @@ PostProcessing {
       { Name rhoj2; Value {
           Term { [ 0.5 * sigma[] * SquNorm[Dt[{a}] + {ur}] ];   In DomainC_Mag; Jacobian Vol; }
           Term { [ 0.5 / sigma[] * SquNorm[Ns[]/Sc[] * {ir}] ]; In DomainS_Mag; Jacobian Vol; }
-          Term { [ 0.5 * sigma[] * SquNorm[Dt[{a}]] ];          In Region[{Semicon, Soil}]; Jacobian Vol; }
         } }
 
       // Time-averaged Joule losses per unit length [W/m = kW/km] (Q3.8: conductors, sheaths, armour, pipe, environment)
       { Name JouleLosses; Value {
           Integral { [ 0.5 * sigma[] * SquNorm[Dt[{a}] + {ur}] ];   In DomainC_Mag; Jacobian Vol; Integration I1; }
           Integral { [ 0.5 / sigma[] * SquNorm[Ns[]/Sc[] * {ir}] ]; In DomainS_Mag; Jacobian Vol; Integration I1; }
-          Integral { [ 0.5 * sigma[] * SquNorm[Dt[{a}]] ];          In Region[{Semicon, Soil, Armour, Pipe}]; Jacobian Vol; Integration I1; }
         } }
 
       // Time-averaged magnetic energy per unit length [J/m]

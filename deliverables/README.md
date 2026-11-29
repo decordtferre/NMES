@@ -3,7 +3,9 @@
 Tested with Gmsh 4.15.2 and GetDP 3.5.0. Commands below use `gmsh` and
 `getdp` on the PATH; on macOS, `gmsh` may instead be
 `/Applications/Gmsh.app/Contents/MacOS/gmsh`. Run from this folder.
-Results are overwritten by the next run.
+Most results are overwritten by the next run. Convergence-history files
+(`hist_*.dat`) are appended; move or remove them before a new run if you
+want only that run's history.
 
 ## Section 2 — electric model
 
@@ -22,7 +24,9 @@ command and solve the resulting mesh with the same GetDP command.
 ## Section 3 — magnetic slides Q3.6–Q3.10
 
 The defaults are 415 A RMS, 50 Hz, close trefoil, massive conductors and
-solidly bonded screens.
+solidly bonded screens. `Pa`, `Pb` and `Pc` set the phase angles in radians;
+the resistance and positive-sequence inductance comparisons use the balanced
+default angles.
 
 ```sh
 cd section3_magnetic
@@ -57,6 +61,10 @@ done
 
 The Section 3 commands above run from `section3_magnetic/`. Return to this
 folder with `cd ..` before starting another section.
+With nonzero soil conductivity or `Flag_IncludeSemicon 1`, the corresponding
+conducting regions are solved with zero net axial current. This assumes
+longitudinally open regions; real end connections or soil return paths can
+change the result.
 
 ## Section 4 — coupled Q4.8 values shown on the slides
 
@@ -73,7 +81,11 @@ cd ..
 sum by `3*415^2` for 0.1706 Ω/km. Use `Flag_SigmaT 0` for the linear
 comparison. This model uses a 1 mm cable gap and an 18.3 mm outer-semiconductor
 radius, unlike the Section 3 defaults of 0.5 mm and 18.1 mm. It requires three
-cables and electrically non-conducting soil and semiconductors.
+cables. Soil and semiconductor conductivity are zero by default; when enabled,
+each conducting region is modelled with zero net axial current.
+`k_ins`, `k_semicon` and `k_PE` independently set the thermal conductivities
+of XLPE, the semiconductors and PE; all default to 1/3.5 W/(m K).
+`P_source.dat` reports the Joule heat deposited inside the thermal domain.
 
 ## Section 5 — environments
 
@@ -95,8 +107,13 @@ getdp environment.pro -msh env.msh -solve MagThermal <parameters>
 
 `h_env` and `k_fill` are prescribed effective heat-transfer inputs; the
 GetDP model does not calculate convection in the water or pipe. The peak is
-the maximum in `res/T_cores.pos`. This model requires three cables and
-electrically non-conducting semiconductors.
+the maximum in `res/T_cores.pos`. This model requires three cables. When
+semiconductor conductivity is enabled, each layer has zero net axial current.
+The same `k_ins`, `k_semicon` and `k_PE` thermal parameters apply here.
+
+The magnetic models expose the relative permeabilities as `mur_Al`, `mur_Cu`,
+`mur_sc`, `mur_XLPE`, `mur_PE` and `mur_soil`; their default is 1. Section 5
+also has `mur_fill`, `mur_hdpe` and `mur_pipe` for the filling and pipe.
 
 ## Files
 
