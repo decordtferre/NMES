@@ -110,5 +110,5 @@ getdp environment.pro -msh env.msh -solve MagThermal <parameters>
   `thermal_formulation.pro` and `Jacobian_Integration.pro` provide its
   formulations and integration rules. It also includes `section4_thermal/mt_data.pro`.
 
-AI use: Claude produced the Section 4/5 models; Copilot assisted with code
+AI use: Claude helped producing the Section 4/5 models; Copilot assisted with code
 changes, verification and this README.
